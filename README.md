@@ -16,8 +16,49 @@ online. The interface supports English and Arabic, including right-to-left layou
 The app is the Phase 1 project of the **Mobile Computing (FNI-421)** course. Its
 design is inspired by the Pulse Chat web application.
 
-> **Course:** Mobile Computing (FNI-421), Phase 1  
-> **Team number:** 43
+> **Course:** Mobile Computing (FNI-421)  
+> **Team number:** 43  
+> **Unit tests:** 211 passing (`./gradlew testDebugUnitTest`)
+
+---
+
+## Extended Features (Personal Fork)
+
+Built on top of the offline-first core (Room + Firestore + WorkManager + Firebase AI Logic):
+
+| Area | Feature | Implementation |
+|---|---|---|
+| **AI Chat Helpers** | **Catch Me Up** | 3-bullet summary banner for active chats in Arabic or English (`ChatAiTools.catchMeUp`) |
+| **AI Chat Helpers** | **Inline Translation** | Long-press any message to translate Arabic ↔ English right inside the bubble |
+| **AI Chat Helpers** | **Tone Rewrite** | Rewrite draft messages (*Warmer*, *Formal*, *Shorter*) before sending |
+| **AI Chat Helpers** | **Semantic Smart Search** | Natural-language search over chat messages with local substring fallback |
+| **AI Chat Helpers** | **Voice Transcription** | One-tap Gemini audio transcription shown beneath voice note bubbles |
+| **UX & Media** | **Swipe-to-Reply & Reactions** | Horizontal swipe to quote-reply + quick emoji reactions (`❤️ 😂 👍 😮 😢 🙏`), synced live via Firestore |
+| **UX & Media** | **Family Album** | In-chat photo gallery sheet grouped by date with full-screen preview |
+| **Security & CI** | **Biometric App Lock** | Fingerprint / Face / PIN lock gate (`BiometricPrompt`) configurable in Settings |
+| **Security & CI** | **Local AES-256 Encryption** | Android Keystore-backed AES-256-GCM cipher (`LocalCipher`) + unit tests |
+| **Security & CI** | **CI Workflow** | GitHub Actions workflow template (`docs/ci-workflow.yml`) for automated unit tests |
+
+### High-Level Architecture
+
+```mermaid
+flowchart LR
+    UI["Jetpack Compose UI\n(ChatScreen, Settings, BiometricLockGate)"] --> VM["ViewModels\n(StateFlow)"]
+    VM --> AI["ChatAgent & ChatAiTools\n(Firebase AI / Gemini)"]
+    VM --> Repo["RoomChatRepository &\nMessageExtrasStore"]
+    Repo --> Local["Room SQLite + DataStore +\nLocalCipher (AES-256)"]
+    Repo --> Work["WorkManager\n(SendMessageWorker)"]
+    Work --> Cloud["Firebase Auth, Firestore &\nFCM Direct Reply"]
+```
+
+### Scaling to 100K Concurrent Users (Production Design Notes)
+
+If scaled beyond Firebase's per-read/write pricing for 100,000 concurrent users:
+- **Real-time transport:** Go or Elixir WebSocket cluster (2–3 VPS nodes, ~50K–100K sockets/node).
+- **Presence & typing:** In-memory Redis Pub/Sub (zero database writes).
+- **Message storage:** Partitioned PostgreSQL (flat monthly cost) while keeping Android **Room** offline-first to minimize reads.
+- **Media storage:** Cloudflare R2 (zero egress fees) + CDN.
+- **Push & AI:** Keep FCM (free) and apply per-user daily rate limits + cached group summaries for Gemini.
 
 ---
 
